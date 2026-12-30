@@ -185,6 +185,7 @@ export function createGitHubGateway({ fetch, repository, token }: GitHubDeps): I
           Accept: 'application/vnd.github+json',
           Authorization: `Bearer ${token}`,
           'X-GitHub-Api-Version': '2022-11-28',
+          ...(payload === undefined ? { 'Cache-Control': 'no-cache' } : {}),
           ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
         },
         ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
@@ -258,7 +259,10 @@ function trustedBodies(page: unknown): string[] {
     }
     // The issue list also contains pull requests.
     if (issue.body === null || issue.pull_request) continue;
-    const isBot = isRecord(issue.user) && issue.user.type === 'Bot';
+    const isBot =
+      isRecord(issue.user) &&
+      (issue.user.type === 'Bot' ||
+        (issue.user.id === 41898282 && issue.user.login === 'github-actions[bot]'));
     if (isBot || TRUSTED_AUTHORS.includes(issue.author_association)) bodies.push(issue.body);
   }
   return bodies;
