@@ -85,6 +85,7 @@ const names = {
   upcoming: 'upcomingName',
 } as const;
 const displayLine = (line: string) => line.replace(/^.*?: /, '');
+const lineLocation = (line: string) => line.slice(0, line.indexOf(': '));
 const txt = (key: Label): string => messages[language][key];
 
 function render() {
@@ -151,8 +152,8 @@ function paintComparison() {
       const span = document.createElement('p');
       span.dataset.kind = line.kind;
       span.textContent =
-        line.kind === 'moved'
-          ? `↪ ${language === 'ja' ? '移動' : 'Moved'}: ${line.from} → ${line.text}`
+        line.kind === 'moved' && line.from !== undefined
+          ? `↪ ${language === 'ja' ? '移動' : 'Moved'}: ${lineLocation(line.from)} → ${lineLocation(line.text)}\n${displayLine(line.text)}`
           : `${line.kind === 'added' ? '+' : '−'} ${displayLine(line.text)}`;
       return span;
     }),

@@ -16,6 +16,7 @@ const finding = (values: Partial<ResultFinding> = {}): ResultFinding => ({
   enforcement_date_provisional: false,
   diff: [{ kind: 'added', text: '@everyone <script>`' }],
   source_url: null,
+  old_content_key: 'text:' + hashLines(['old']),
   new_content_key: 'text:' + hashLines(['new']),
   ...values,
 });
@@ -38,7 +39,7 @@ describe('issue synchronization', () => {
       await ensureIssues([finding({ locations: [{ file: 'src/pay.ts', line: 12 }] })], gateway),
     ).toBe(0);
     expect(stored).toHaveLength(1);
-    expect(stored[0]).toContain('<!-- lawpin:v2:');
+    expect(stored[0]).toContain('<!-- lawpin:v3:');
     expect(stored[0]).not.toMatch(/@everyone|<script>/);
   });
 

@@ -56,6 +56,8 @@ export interface ResultFinding {
   enforcement_date: string | null;
   enforcement_date_provisional: boolean | null;
   diff: DiffLine[] | null;
+  /** Canonical content identity of the text behind `old_revision_id`; null if unavailable. */
+  old_content_key?: string | null;
   /** Canonical content identity; null for unavailable evidence. */
   new_content_key?: string | null;
   /** e-Gov API URL of the new text. */
@@ -103,7 +105,7 @@ export function errorExitCode(error: ResultError): 2 | 3 {
 
 function toResult(
   report: RefReport,
-  { status, detail, baseRevisionId, revision, diff, contentKey }: Finding,
+  { status, detail, baseRevisionId, revision, diff, baseContentKey, contentKey }: Finding,
 ): ResultFinding {
   const date = revision && (revision.scheduledDate ?? revision.enforcementDate);
   return {
@@ -122,6 +124,7 @@ function toResult(
     enforcement_date_provisional:
       revision && date !== null ? revision.scheduledDate !== null : null,
     diff: diff.length > 0 ? diff : null,
+    old_content_key: baseContentKey ?? null,
     new_content_key: contentKey ?? null,
     source_url: revision && articleUrl(revision.id, report.elm),
   };

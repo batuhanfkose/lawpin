@@ -154,6 +154,9 @@ describe('check --format json', () => {
           { kind: 'removed', text: `${SENTENCE}: old text` },
           { kind: 'added', text: `${SENTENCE}: new text` },
         ],
+        old_content_key:
+          'text:' +
+          hashLines(['ArticleTitle: 第三十七条', 'Paragraph.Num: 1', `${SENTENCE}: old text`]),
         new_content_key:
           'text:' +
           hashLines(['ArticleTitle: 第三十七条', 'Paragraph.Num: 1', `${SENTENCE}: new text`]),
