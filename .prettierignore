@@ -7,3 +7,6 @@ benchmark/results.json
 benchmark/upcoming.json
 site/src/recorded.json
 tests/fixtures/*.json
+
+benchmark/recorded-v2.json
+benchmark/results-v2.json

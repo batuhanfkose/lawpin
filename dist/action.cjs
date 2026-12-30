@@ -7394,7 +7394,7 @@ function diffLines(before, after) {
   const removed = (text) => ({ kind: "removed", text });
   const added = (text) => ({ kind: "added", text });
   if ((a.length + 1) * (b.length + 1) > MAX_TABLE_CELLS)
-    return [...a.map(removed), ...b.map(added)];
+    return markMoves([...a.map(removed), ...b.map(added)]);
   const width = b.length + 1;
   const common = new Uint32Array((a.length + 1) * width);
   const at = (i2, j2) => common[i2 * width + j2] ?? 0;
@@ -7420,7 +7420,42 @@ function diffLines(before, after) {
       j++;
     }
   }
-  return result;
+  return markMoves(result);
+}
+function markMoves(lines) {
+  const key = (line) => {
+    const colon = line.indexOf(": ");
+    if (colon < 1) return null;
+    return JSON.stringify([line.slice(0, colon).replace(/\[\d+\]/g, ""), line.slice(colon + 2)]);
+  };
+  const positions = (kind) => {
+    const result = /* @__PURE__ */ new Map();
+    lines.forEach((line, i) => {
+      if (line.kind !== kind) return;
+      const k = key(line.text);
+      if (k !== null) {
+        const bucket = result.get(k);
+        if (bucket) bucket.push(i);
+        else result.set(k, [i]);
+      }
+    });
+    return result;
+  };
+  const removed = positions("removed");
+  const added = positions("added");
+  const hidden = /* @__PURE__ */ new Set();
+  const moves = /* @__PURE__ */ new Map();
+  for (const [k, left] of removed) {
+    const right = added.get(k);
+    if (left.length !== 1 || right?.length !== 1) continue;
+    const i = left[0], j = right[0];
+    if (i === void 0 || j === void 0) continue;
+    const from = lines[i]?.text, to = lines[j]?.text;
+    if (from === void 0 || to === void 0 || from === to) continue;
+    hidden.add(i);
+    moves.set(j, { kind: "moved", from, text: to });
+  }
+  return lines.flatMap((line, i) => hidden.has(i) ? [] : [moves.get(i) ?? line]);
 }
 
 // src/core/evaluate.ts
@@ -7449,50 +7484,63 @@ function evaluate(pinned, snapshot) {
   }
   const { current, upcoming } = snapshot;
   const findings = [
-    { baseRevisionId: pinned.revisionId, ...evaluateCurrent(pinned, current) }
+    {
+      baseRevisionId: pinned.revisionId,
+      ...evaluateCurrent(pinned, current),
+      contentKey: contentKey(current.article)
+    }
   ];
-  const base = current.article.kind === "text" ? {
-    revisionId: current.revision.id,
-    sha256: current.article.sha256,
-    lines: current.article.lines
-  } : { revisionId: pinned.revisionId, sha256: pinned.sha256, lines: pinned.text };
-  for (const { revision, article } of upcoming) {
+  let base = current.article.kind === "unknown" ? {
+    revision: { ...current.revision, id: pinned.revisionId },
+    article: { kind: "text", sha256: pinned.sha256, lines: pinned.text }
+  } : current;
+  for (const { revision, article } of [...upcoming].sort(
+    (a, b) => byRevisionId(a.revision, b.revision)
+  )) {
     const finding = (status, detail, diff = []) => {
-      findings.push({ status, detail, baseRevisionId: base.revisionId, revision, diff });
+      findings.push({
+        status,
+        detail,
+        baseRevisionId: base.revision.id,
+        revision,
+        diff,
+        contentKey: contentKey(article)
+      });
     };
-    switch (article.kind) {
-      case "text":
-        if (article.sha256 !== base.sha256) {
+    if (article.kind === "unknown") {
+      finding("UNKNOWN", `effect of an upcoming revision could not be verified: ${article.reason}`);
+      continue;
+    }
+    if (contentKey(article) !== contentKey(base.article)) {
+      switch (article.kind) {
+        case "text":
           finding(
             "UPCOMING",
             "a published revision that is not in force yet changes this text",
-            diffLines(base.lines, article.lines)
+            diffLines(base.article.kind === "text" ? base.article.lines : [], article.lines)
           );
-        }
-        break;
-      case "missing":
-        if (current.article.kind !== "missing") {
+          break;
+        case "missing":
           finding(
             "UPCOMING",
             "the provision does not exist in a published revision that is not in force yet"
           );
-        }
-        break;
-      case "repealed":
-        finding(
-          "UPCOMING",
-          "a published revision that is not in force yet ends the effect of this law"
-        );
-        break;
-      case "unknown":
-        finding(
-          "UNKNOWN",
-          `effect of an upcoming revision could not be verified: ${article.reason}`
-        );
-        break;
+          break;
+        case "repealed":
+          finding(
+            "UPCOMING",
+            "a published revision that is not in force yet ends the effect of this law"
+          );
+          break;
+      }
     }
+    base = { revision, article };
   }
   return findings.some((finding) => finding.status === "UNKNOWN") ? findings.filter((finding) => finding.status !== "UNCHANGED") : findings;
+}
+function contentKey(article) {
+  if (article.kind === "unknown") return null;
+  return article.kind === "text" ? `text:${article.sha256}` : article.kind;
 }
 function evaluateCurrent(pinned, { revision, article }) {
   switch (article.kind) {
@@ -7969,7 +8017,8 @@ function findingLines(finding) {
   }
   if (finding.source_url !== null) lines.push(`source: ${finding.source_url}`);
   for (const change of diff ?? [])
-    lines.push(`${change.kind === "removed" ? "-" : "+"} ${change.text}`);
+    if (change.kind === "moved") lines.push(`~ ${change.from} \u2192 ${change.text}`);
+    else lines.push(`${change.kind === "removed" ? "-" : "+"} ${change.text}`);
   return lines;
 }
 function renderTerminal(result) {
@@ -8052,7 +8101,7 @@ function buildResult({
 function errorExitCode(error) {
   return error.kind === "source" ? 3 : 2;
 }
-function toResult(report, { status, detail, baseRevisionId, revision, diff }) {
+function toResult(report, { status, detail, baseRevisionId, revision, diff, contentKey: contentKey2 }) {
   const date = revision && (revision.scheduledDate ?? revision.enforcementDate);
   return {
     status,
@@ -8069,6 +8118,7 @@ function toResult(report, { status, detail, baseRevisionId, revision, diff }) {
     enforcement_date: date,
     enforcement_date_provisional: revision && date !== null ? revision.scheduledDate !== null : null,
     diff: diff.length > 0 ? diff : null,
+    new_content_key: contentKey2 ?? null,
     source_url: revision && articleUrl(revision.id, report.elm)
   };
 }
@@ -8239,26 +8289,58 @@ async function fetchArticle(client, lawId, ref, revision) {
 // src/actions/issues.ts
 var import_node_crypto2 = require("node:crypto");
 var MAX_BODY_BYTES = 6e4;
-var MARKER = /<!-- lawpin:v1:[0-9a-f]{64} -->/g;
+var MARKER = /<!-- lawpin:v[12]:[0-9a-f]{64} -->/g;
 var TRUNCATED = "_Truncated: the full report is in the job log._";
 var REPORTED = /* @__PURE__ */ new Set(["CHANGED", "UPCOMING", "REPEALED", "MISSING"]);
 async function ensureIssues(findings, gateway) {
   const reported = findings.filter((finding) => REPORTED.has(finding.status));
   if (reported.length === 0) return 0;
-  const known = new Set((await gateway.bodies()).flatMap((body) => body.match(MARKER) ?? []));
+  const bodies = await gateway.bodies();
+  const known = new Set(bodies.flatMap((body) => body.match(MARKER) ?? []));
   let created = 0;
   for (const finding of reported) {
     const marker = markerFor(finding);
-    if (known.has(marker)) continue;
+    if (marker === null) throw new Error("Missing verified issue content identity");
+    if (known.has(marker) || known.has(legacyMarker(finding, finding.new_revision_id)) || bodies.some((body) => matchesLegacy(body, finding)))
+      continue;
     await gateway.create(titleFor(finding), bodyFor(finding, marker));
     known.add(marker);
     created++;
   }
   return created;
 }
-function markerFor({ status, ref, new_revision_id: revisionId }) {
-  const key = JSON.stringify([status, ref, revisionId]);
-  return `<!-- lawpin:v1:${(0, import_node_crypto2.createHash)("sha256").update(key).digest("hex")} -->`;
+function hashedMarker(version, key) {
+  return `<!-- lawpin:v${version}:${(0, import_node_crypto2.createHash)("sha256").update(JSON.stringify(key)).digest("hex")} -->`;
+}
+function markerFor({ status, ref, new_content_key: content }) {
+  return content ? hashedMarker(2, [status, ref, content]) : null;
+}
+function legacyMarker({ status, ref }, id) {
+  return hashedMarker(1, [status, ref, id]);
+}
+function matchesLegacy(body, finding) {
+  if (!body.includes("<!-- lawpin:v1:") || body.includes(TRUNCATED)) return false;
+  const oldLines = body.split("\n");
+  const revisionLine = oldLines.find((line) => /^(?:current|upcoming): /.test(line));
+  const revision = revisionLine?.match(/^(?:current|upcoming): ([^ ]+)/)?.[1];
+  if (!revision || !body.includes(legacyMarker(finding, revision))) return false;
+  if (!oldLines.includes(`### ${finding.status}`)) return false;
+  const expanded = (finding.diff ?? []).flatMap(
+    (line) => line.kind === "moved" ? [
+      { kind: "removed", text: line.from },
+      { kind: "added", text: line.text }
+    ] : [line]
+  );
+  const expected = bodyFor({ ...finding, diff: expanded }, "").split("\n");
+  const firstPreLine = (lines) => lines[lines.indexOf("<pre>") + 1];
+  if (firstPreLine(oldLines) !== firstPreLine(expected)) return false;
+  if (finding.status === "MISSING" || finding.status === "REPEALED") return true;
+  const evidence = (lines) => lines.filter((line) => /^[-+] |^reviewed: |^compared with: /.test(line)).map((line) => line.replace(/^(reviewed: [^ ]+) \(on [^)]+\)$/, "$1")).sort();
+  const before = evidence(oldLines);
+  const after = evidence(expected);
+  if (JSON.stringify(before) !== JSON.stringify(after)) return false;
+  if (before.some((line) => /^[-+] /.test(line))) return true;
+  return (finding.new_content_key === "missing" || finding.new_content_key === "repealed") && expected.some((line) => line === finding.detail && oldLines.includes(line));
 }
 function titleFor({ status, ref }) {
   return escapeLine(`LawPin: ${status} ${ref}`).replaceAll("@", "(at)").slice(0, 200);

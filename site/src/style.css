@@ -246,6 +246,9 @@ pre {
   padding-inline-start: 0.45rem;
   border-inline-start: 2px solid currentColor;
 }
+.diff [data-kind='moved'] {
+  color: var(--upcoming);
+}
 .diff [data-kind='added'] {
   color: var(--accent);
 }

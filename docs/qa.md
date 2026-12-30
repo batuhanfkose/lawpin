@@ -9,3 +9,9 @@
 ## Action QA
 
 The offline regression suite covers two issue-writing runs with the same finding, GitHub pagination and a closed copy. It requires the first call to create once and the second to make no POST request. It also checks summary content, unsafe-event and outside-workspace refusal, and fail-closed behavior on API failures. On December 30, the bundled Action also ran locally against real e-Gov data with a freshly pinned lock: exit `0`, `issues-created=0` (read-only by default), and an `UNCHANGED` step summary. `actionlint` 1.7.12 passed. The separately triggered GitHub workflows `Live e-Gov smoke` and `Issue dedup smoke` are the hosted verification; the local results do not substitute for either. Tested palette pairs reached a minimum contrast ratio of 6.06:1; this is not a full accessibility audit.
+
+## v0.1.1 verification
+
+Five regression tests failed on v0.1.0 and pass with the corrections. The combined Vitest and coverage update was tested together. Dependabot PRs #4 and #5 failed individually; PRs #1–#3 passed their own CI and CodeQL but remain separate from this behavioral patch.
+
+Hosted Live e-Gov and Issue dedup smoke results must be recorded after dispatch; local tests do not establish that the hosted workflows passed.

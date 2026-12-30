@@ -41,6 +41,7 @@ export interface Finding {
   baseRevisionId: string | null;
   revision: Revision | null;
   diff: DiffLine[];
+  contentKey?: string | null;
 }
 
 /** The revision in force, the newest repealed one, or null when neither is unambiguous. */
@@ -66,7 +67,7 @@ function byRevisionId(a: Revision, b: Revision): number {
 
 /**
  * Compares the pinned text with the text in force, then each upcoming text with
- * the text in force. Text that was not obtained never counts as unchanged.
+ * the last verified preceding text. Text that was not obtained never counts as unchanged.
  */
 export function evaluate(pinned: PinnedText, snapshot: Snapshot): Finding[] {
   if (snapshot.kind === 'unknown') {
@@ -82,56 +83,73 @@ export function evaluate(pinned: PinnedText, snapshot: Snapshot): Finding[] {
   }
   const { current, upcoming } = snapshot;
   const findings: Finding[] = [
-    { baseRevisionId: pinned.revisionId, ...evaluateCurrent(pinned, current) },
+    {
+      baseRevisionId: pinned.revisionId,
+      ...evaluateCurrent(pinned, current),
+      contentKey: contentKey(current.article),
+    },
   ];
-  const base =
-    current.article.kind === 'text'
+  // If the current article could not be obtained, retain the reviewed baseline,
+  // but keep the UNKNOWN finding. A subsequent known revision becomes the baseline.
+  let base: RevisionArticle =
+    current.article.kind === 'unknown'
       ? {
-          revisionId: current.revision.id,
-          sha256: current.article.sha256,
-          lines: current.article.lines,
+          revision: { ...current.revision, id: pinned.revisionId },
+          article: { kind: 'text', sha256: pinned.sha256, lines: pinned.text },
         }
-      : { revisionId: pinned.revisionId, sha256: pinned.sha256, lines: pinned.text };
+      : current;
 
-  for (const { revision, article } of upcoming) {
+  for (const { revision, article } of [...upcoming].sort((a, b) =>
+    byRevisionId(a.revision, b.revision),
+  )) {
     const finding = (status: Status, detail: string, diff: DiffLine[] = []): void => {
-      findings.push({ status, detail, baseRevisionId: base.revisionId, revision, diff });
+      findings.push({
+        status,
+        detail,
+        baseRevisionId: base.revision.id,
+        revision,
+        diff,
+        contentKey: contentKey(article),
+      });
     };
-    switch (article.kind) {
-      case 'text':
-        if (article.sha256 !== base.sha256) {
+    if (article.kind === 'unknown') {
+      finding('UNKNOWN', `effect of an upcoming revision could not be verified: ${article.reason}`);
+      continue;
+    }
+    if (contentKey(article) !== contentKey(base.article)) {
+      switch (article.kind) {
+        case 'text':
           finding(
             'UPCOMING',
             'a published revision that is not in force yet changes this text',
-            diffLines(base.lines, article.lines),
+            diffLines(base.article.kind === 'text' ? base.article.lines : [], article.lines),
           );
-        }
-        break;
-      case 'missing':
-        if (current.article.kind !== 'missing') {
+          break;
+        case 'missing':
           finding(
             'UPCOMING',
             'the provision does not exist in a published revision that is not in force yet',
           );
-        }
-        break;
-      case 'repealed':
-        finding(
-          'UPCOMING',
-          'a published revision that is not in force yet ends the effect of this law',
-        );
-        break;
-      case 'unknown':
-        finding(
-          'UNKNOWN',
-          `effect of an upcoming revision could not be verified: ${article.reason}`,
-        );
-        break;
+          break;
+        case 'repealed':
+          finding(
+            'UPCOMING',
+            'a published revision that is not in force yet ends the effect of this law',
+          );
+          break;
+      }
     }
+    // The earliest effective revision introducing this content is reported.
+    base = { revision, article };
   }
   return findings.some((finding) => finding.status === 'UNKNOWN')
     ? findings.filter((finding) => finding.status !== 'UNCHANGED')
     : findings;
+}
+
+function contentKey(article: ArticleResult): string | null {
+  if (article.kind === 'unknown') return null;
+  return article.kind === 'text' ? `text:${article.sha256}` : article.kind;
 }
 
 function evaluateCurrent(

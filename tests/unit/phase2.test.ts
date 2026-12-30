@@ -1,6 +1,7 @@
 import { readFile, rm, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { hashLines } from '../../src/core/canonical.ts';
 import { checkProject } from '../../src/app.ts';
 import type { CheckResult } from '../../src/report/result.ts';
 import { escapeLine } from '../../src/report/terminal.ts';
@@ -153,6 +154,9 @@ describe('check --format json', () => {
           { kind: 'removed', text: `${SENTENCE}: old text` },
           { kind: 'added', text: `${SENTENCE}: new text` },
         ],
+        new_content_key:
+          'text:' +
+          hashLines(['ArticleTitle: 第三十七条', 'Paragraph.Num: 1', `${SENTENCE}: new text`]),
         source_url: `https://laws.e-gov.go.jp/api/2/law_data/${CURRENT}?elm=MainProvision-Article_37&response_format=json&json_format=light`,
       },
     ]);
