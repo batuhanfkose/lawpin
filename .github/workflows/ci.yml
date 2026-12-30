@@ -28,3 +28,4 @@ jobs:
       - run: npm run build && npm run build:site
       - run: git diff --exit-code -- dist/action.cjs
       - run: python3 benchmark/compare.py benchmark/recorded.json .probe/replay.json && cmp benchmark/results.json .probe/replay.json
+      - run: python3 benchmark/compare_v2.py benchmark/recorded-v2.json .probe/replay-v2.json && cmp benchmark/results-v2.json .probe/replay-v2.json

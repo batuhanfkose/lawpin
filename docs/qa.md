@@ -15,3 +15,5 @@ The offline regression suite covers two issue-writing runs with the same finding
 Five regression tests failed on v0.1.0 and pass with the corrections. The combined Vitest and coverage update was tested together. Dependabot PRs #4 and #5 failed individually; PRs #1–#3 passed their own CI and CodeQL but remain separate from this behavioral patch.
 
 Hosted Live e-Gov and Issue dedup smoke results must be recorded after dispatch; local tests do not establish that the hosted workflows passed.
+
+Local v0.1.1: scan → pin → check against real e-Gov Article 37 returned exit 0 on all three commands; source mapping was src/overtime.ts:8. 151 Vitest tests and the scan test passed, with 95.91% line coverage; lint, type checking, CLI and site builds passed. The v2 benchmark replay matched 50/50 XML comparisons; see the benchmark report for the unmet sample-size targets.

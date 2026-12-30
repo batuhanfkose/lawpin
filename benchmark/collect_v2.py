@@ -83,7 +83,7 @@ def main():
         dataset = {'protocol': 'PROTOCOL-v2.md', 'collected_at': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
                    'source': 'https://laws.e-gov.go.jp/api/2', 'attribution': '出典：e-Gov法令検索（デジタル庁）; processed by LawPin.',
                    'selection': selection, 'errors': errors, 'rows': rows}
-        args.output.write_text(json.dumps(dataset, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
+        args.output.write_text(json.dumps(dataset, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf8')
     print(f'{len(rows)} pairs recorded, {len(errors)} collection errors', flush=True)
 
 if __name__ == '__main__':

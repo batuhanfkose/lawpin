@@ -53,7 +53,7 @@ The step writes a GitHub job summary. `create-issue` defaults to `false`. To opt
 
 ## Evidence and limits
 
-On 2026-12-30, the [historical benchmark](benchmark/README.md) compared 21 article pairs across three laws. LawPin matched a separate XML comparison on all 21: 1 changed and 20 unchanged despite a new law revision (95.2%); zero false negatives in this sample. The demo replays captured responses, not live API data.
+On 2026-12-30, the [v2 benchmark](benchmark/README.md) matched independent XML comparisons for all 50 recorded pairs across five laws: 16/16 changed and 34/34 unchanged, with zero disagreements or uncertain results in this sample. The preregistered 60-pair / 20-changed target was not met: three Income Tax Act XML requests exceeded the size cap. These stratified results are not a population accuracy estimate. The demo replays captured responses, not live API data.
 
 - Main provisions only: `Article_32_2` and `Article_37-Paragraph_1` are supported; supplementary provisions, annexes, notices, circulars and some regulatory rates are out of scope or may not be present in the API.
 - Coverage and past versions depend on e-Gov. Unexpected or inaccessible data is reported as `UNKNOWN`. XML and JSON checks use the same provider; the benchmark does not establish legal correctness.
