@@ -41,6 +41,8 @@ export interface Finding {
   baseRevisionId: string | null;
   revision: Revision | null;
   diff: DiffLine[];
+  /** Content identity of the old side, i.e. of the baseline this finding was compared with. */
+  baseContentKey?: string | null;
   contentKey?: string | null;
 }
 
@@ -86,6 +88,7 @@ export function evaluate(pinned: PinnedText, snapshot: Snapshot): Finding[] {
     {
       baseRevisionId: pinned.revisionId,
       ...evaluateCurrent(pinned, current),
+      baseContentKey: `text:${pinned.sha256}`,
       contentKey: contentKey(current.article),
     },
   ];
@@ -109,6 +112,7 @@ export function evaluate(pinned: PinnedText, snapshot: Snapshot): Finding[] {
         baseRevisionId: base.revision.id,
         revision,
         diff,
+        baseContentKey: contentKey(base.article),
         contentKey: contentKey(article),
       });
     };

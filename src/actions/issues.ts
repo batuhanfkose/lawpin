@@ -12,7 +12,7 @@ export interface IssueGateway {
 
 /** GitHub accepts 65,536 characters; counting bytes keeps a margin. */
 const MAX_BODY_BYTES = 60_000;
-const MARKER = /<!-- lawpin:v[12]:[0-9a-f]{64} -->/g;
+const MARKER = /<!-- lawpin:v3:[0-9a-f]{64} -->/g;
 const TRUNCATED = '_Truncated: the full report is in the job log._';
 
 /** Changes of the law itself. UNPINNED and UNKNOWN are problems of the setup or the run. */
@@ -32,12 +32,7 @@ export async function ensureIssues(
   for (const finding of reported) {
     const marker = markerFor(finding);
     if (marker === null) throw new Error('Missing verified issue content identity');
-    if (
-      known.has(marker) ||
-      known.has(legacyMarker(finding, finding.new_revision_id)) ||
-      bodies.some((body) => matchesLegacy(body, finding))
-    )
-      continue;
+    if (known.has(marker) || bodies.some((body) => matchesLegacy(body, finding))) continue;
     await gateway.create(titleFor(finding), bodyFor(finding, marker));
     known.add(marker);
     created++;
@@ -45,50 +40,54 @@ export async function ensureIssues(
   return created;
 }
 
-/** Leaves out what may move while the change stays the same: lines, dates and the old revision. */
-function hashedMarker(version: 1 | 2, key: unknown[]): string {
+/** Leaves out what may move while the change stays the same: lines, dates and revision IDs. */
+function hashedMarker(version: 1 | 2 | 3, key: unknown[]): string {
   return `<!-- lawpin:v${version}:${createHash('sha256').update(JSON.stringify(key)).digest('hex')} -->`;
 }
 
-function markerFor({ status, ref, new_content_key: content }: ResultFinding): string | null {
-  return content ? hashedMarker(2, [status, ref, content]) : null;
+/** Identifies the ordered transition, so that A→B, B→C and C→B are three changes. */
+function markerFor(finding: ResultFinding): string | null {
+  const { status, ref, old_content_key: from, new_content_key: to } = finding;
+  return from && to ? hashedMarker(3, [status, ref, from, to]) : null;
 }
 
-function legacyMarker({ status, ref }: ResultFinding, id: string | null): string {
-  return hashedMarker(1, [status, ref, id]);
-}
-
-/** Old issues did not store a content hash. Match their trusted, untruncated
- * rendered evidence only when it proves the same change from the same baseline.
- * A missing/corrupt legacy proof is never used to suppress an alert.
+/** Old markers named only the new side: v1 its revision ID, v2 its content. On their own they
+ * cannot tell A→B from C→B. Match the trusted, untruncated rendered evidence only when it proves
+ * the same change from the same baseline. Otherwise one repeated issue beats a lost change.
  */
 function matchesLegacy(body: string, finding: ResultFinding): boolean {
-  if (!body.includes('<!-- lawpin:v1:') || body.includes(TRUNCATED)) return false;
+  if (body.includes(TRUNCATED)) return false;
+  const { status, ref } = finding;
   const oldLines = body.split('\n');
   const revisionLine = oldLines.find((line) => /^(?:current|upcoming): /.test(line));
   const revision = revisionLine?.match(/^(?:current|upcoming): ([^ ]+)/)?.[1];
-  if (!revision || !body.includes(legacyMarker(finding, revision))) return false;
-  if (!oldLines.includes(`### ${finding.status}`)) return false;
-  const expanded = (finding.diff ?? []).flatMap((line) =>
-    line.kind === 'moved'
+  const isV2 = body.includes(hashedMarker(2, [status, ref, finding.new_content_key]));
+  const isV1 = revision !== undefined && body.includes(hashedMarker(1, [status, ref, revision]));
+  if (!isV1 && !isV2) return false;
+  if (!oldLines.includes(`### ${status}`)) return false;
+  // v1 reports had no moved lines.
+  const diff = (finding.diff ?? []).flatMap((line) =>
+    line.kind === 'moved' && !isV2
       ? [
           { kind: 'removed' as const, text: line.from },
           { kind: 'added' as const, text: line.text },
         ]
       : [line],
   );
-  const expected = bodyFor({ ...finding, diff: expanded }, '').split('\n');
+  const expected = bodyFor({ ...finding, diff }, '').split('\n');
   const firstPreLine = (lines: string[]): string | undefined => lines[lines.indexOf('<pre>') + 1];
   if (firstPreLine(oldLines) !== firstPreLine(expected)) return false;
-  if (finding.status === 'MISSING' || finding.status === 'REPEALED') return true;
   const evidence = (lines: string[]): string[] =>
     lines
-      .filter((line) => /^[-+] |^reviewed: |^compared with: /.test(line))
+      .filter((line) => /^[-+~] |^reviewed: |^compared with: /.test(line))
       .map((line) => line.replace(/^(reviewed: [^ ]+) \(on [^)]+\)$/, '$1'))
       .sort();
   const before = evidence(oldLines);
   const after = evidence(expected);
   if (JSON.stringify(before) !== JSON.stringify(after)) return false;
+  // Without a baseline in the report, the source of the change is not proven.
+  if (!before.some((line) => /^(?:reviewed|compared with): /.test(line))) return false;
+  if (isV2 || status === 'MISSING' || status === 'REPEALED') return true;
   if (before.some((line) => /^[-+] /.test(line))) return true;
   return (
     (finding.new_content_key === 'missing' || finding.new_content_key === 'repealed') &&

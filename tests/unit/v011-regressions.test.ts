@@ -37,6 +37,7 @@ const make = (overrides: Partial<ResultFinding> = {}): ResultFinding => ({
     { kind: 'removed', text: 'old text' },
     { kind: 'added', text: 'new text' },
   ],
+  old_content_key: 'text:' + hashLines(['old text']),
   new_content_key: 'text:' + hashLines(['new text']),
   ...overrides,
 });

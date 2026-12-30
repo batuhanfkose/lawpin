@@ -7487,6 +7487,7 @@ function evaluate(pinned, snapshot) {
     {
       baseRevisionId: pinned.revisionId,
       ...evaluateCurrent(pinned, current),
+      baseContentKey: `text:${pinned.sha256}`,
       contentKey: contentKey(current.article)
     }
   ];
@@ -7504,6 +7505,7 @@ function evaluate(pinned, snapshot) {
         baseRevisionId: base.revision.id,
         revision,
         diff,
+        baseContentKey: contentKey(base.article),
         contentKey: contentKey(article)
       });
     };
@@ -8101,7 +8103,7 @@ function buildResult({
 function errorExitCode(error) {
   return error.kind === "source" ? 3 : 2;
 }
-function toResult(report, { status, detail, baseRevisionId, revision, diff, contentKey: contentKey2 }) {
+function toResult(report, { status, detail, baseRevisionId, revision, diff, baseContentKey, contentKey: contentKey2 }) {
   const date = revision && (revision.scheduledDate ?? revision.enforcementDate);
   return {
     status,
@@ -8118,6 +8120,7 @@ function toResult(report, { status, detail, baseRevisionId, revision, diff, cont
     enforcement_date: date,
     enforcement_date_provisional: revision && date !== null ? revision.scheduledDate !== null : null,
     diff: diff.length > 0 ? diff : null,
+    old_content_key: baseContentKey ?? null,
     new_content_key: contentKey2 ?? null,
     source_url: revision && articleUrl(revision.id, report.elm)
   };
@@ -8289,7 +8292,7 @@ async function fetchArticle(client, lawId, ref, revision) {
 // src/actions/issues.ts
 var import_node_crypto2 = require("node:crypto");
 var MAX_BODY_BYTES = 6e4;
-var MARKER = /<!-- lawpin:v[12]:[0-9a-f]{64} -->/g;
+var MARKER = /<!-- lawpin:v3:[0-9a-f]{64} -->/g;
 var TRUNCATED = "_Truncated: the full report is in the job log._";
 var REPORTED = /* @__PURE__ */ new Set(["CHANGED", "UPCOMING", "REPEALED", "MISSING"]);
 async function ensureIssues(findings, gateway) {
@@ -8301,8 +8304,7 @@ async function ensureIssues(findings, gateway) {
   for (const finding of reported) {
     const marker = markerFor(finding);
     if (marker === null) throw new Error("Missing verified issue content identity");
-    if (known.has(marker) || known.has(legacyMarker(finding, finding.new_revision_id)) || bodies.some((body) => matchesLegacy(body, finding)))
-      continue;
+    if (known.has(marker) || bodies.some((body) => matchesLegacy(body, finding))) continue;
     await gateway.create(titleFor(finding), bodyFor(finding, marker));
     known.add(marker);
     created++;
@@ -8312,33 +8314,35 @@ async function ensureIssues(findings, gateway) {
 function hashedMarker(version, key) {
   return `<!-- lawpin:v${version}:${(0, import_node_crypto2.createHash)("sha256").update(JSON.stringify(key)).digest("hex")} -->`;
 }
-function markerFor({ status, ref, new_content_key: content }) {
-  return content ? hashedMarker(2, [status, ref, content]) : null;
-}
-function legacyMarker({ status, ref }, id) {
-  return hashedMarker(1, [status, ref, id]);
+function markerFor(finding) {
+  const { status, ref, old_content_key: from, new_content_key: to } = finding;
+  return from && to ? hashedMarker(3, [status, ref, from, to]) : null;
 }
 function matchesLegacy(body, finding) {
-  if (!body.includes("<!-- lawpin:v1:") || body.includes(TRUNCATED)) return false;
+  if (body.includes(TRUNCATED)) return false;
+  const { status, ref } = finding;
   const oldLines = body.split("\n");
   const revisionLine = oldLines.find((line) => /^(?:current|upcoming): /.test(line));
   const revision = revisionLine?.match(/^(?:current|upcoming): ([^ ]+)/)?.[1];
-  if (!revision || !body.includes(legacyMarker(finding, revision))) return false;
-  if (!oldLines.includes(`### ${finding.status}`)) return false;
-  const expanded = (finding.diff ?? []).flatMap(
-    (line) => line.kind === "moved" ? [
+  const isV2 = body.includes(hashedMarker(2, [status, ref, finding.new_content_key]));
+  const isV1 = revision !== void 0 && body.includes(hashedMarker(1, [status, ref, revision]));
+  if (!isV1 && !isV2) return false;
+  if (!oldLines.includes(`### ${status}`)) return false;
+  const diff = (finding.diff ?? []).flatMap(
+    (line) => line.kind === "moved" && !isV2 ? [
       { kind: "removed", text: line.from },
       { kind: "added", text: line.text }
     ] : [line]
   );
-  const expected = bodyFor({ ...finding, diff: expanded }, "").split("\n");
+  const expected = bodyFor({ ...finding, diff }, "").split("\n");
   const firstPreLine = (lines) => lines[lines.indexOf("<pre>") + 1];
   if (firstPreLine(oldLines) !== firstPreLine(expected)) return false;
-  if (finding.status === "MISSING" || finding.status === "REPEALED") return true;
-  const evidence = (lines) => lines.filter((line) => /^[-+] |^reviewed: |^compared with: /.test(line)).map((line) => line.replace(/^(reviewed: [^ ]+) \(on [^)]+\)$/, "$1")).sort();
+  const evidence = (lines) => lines.filter((line) => /^[-+~] |^reviewed: |^compared with: /.test(line)).map((line) => line.replace(/^(reviewed: [^ ]+) \(on [^)]+\)$/, "$1")).sort();
   const before = evidence(oldLines);
   const after = evidence(expected);
   if (JSON.stringify(before) !== JSON.stringify(after)) return false;
+  if (!before.some((line) => /^(?:reviewed|compared with): /.test(line))) return false;
+  if (isV2 || status === "MISSING" || status === "REPEALED") return true;
   if (before.some((line) => /^[-+] /.test(line))) return true;
   return (finding.new_content_key === "missing" || finding.new_content_key === "repealed") && expected.some((line) => line === finding.detail && oldLines.includes(line));
 }
