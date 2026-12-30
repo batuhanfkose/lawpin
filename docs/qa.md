@@ -14,6 +14,11 @@ The offline regression suite covers two issue-writing runs with the same finding
 
 Five regression tests failed on v0.1.0 and pass with the corrections. The combined Vitest and coverage update was tested together. Dependabot PRs #4 and #5 failed individually; PRs #1–#3 passed their own CI and CodeQL but remain separate from this behavioral patch.
 
-Hosted Live e-Gov and Issue dedup smoke results must be recorded after dispatch; local tests do not establish that the hosted workflows passed.
+Hosted verification on commit `b7ae93a`:
+
+- [Live e-Gov smoke](https://github.com/batuhanfkose/lawpin/actions/runs/52838981739) passed against real e-Gov Article 37.
+- [Issue dedup smoke](https://github.com/batuhanfkose/lawpin/actions/runs/52838987354) passed: the first invocation created one issue, the second created zero, and [the synthetic issue #11](https://github.com/batuhanfkose/lawpin/issues/11) was labeled `test` and closed.
+- The [initial issue smoke](https://github.com/batuhanfkose/lawpin/actions/runs/52838305433) created two issues with identical markers. Both synthetic issues were labeled and closed. [PR #10](https://github.com/batuhanfkose/lawpin/pull/10) revalidated issue reads and made the smoke check wait until the first issue was visible before retrying. The passing run above used that fix.
+- The [ordered-transition correction](https://github.com/batuhanfkose/lawpin/pull/7) passed CI on Node 24 and 26 and CodeQL. The final local suite passed 155 tests (154 Vitest tests and one CLI scan test), and Chromium showed the moved text once in each of the three recorded rows.
 
 Local v0.1.1: scan → pin → check against real e-Gov Article 37 returned exit 0 on all three commands; source mapping was src/overtime.ts:8. 151 Vitest tests and the scan test passed, with 95.91% line coverage; lint, type checking, CLI and site builds passed. The v2 benchmark replay matched 50/50 XML comparisons; see the benchmark report for the unmet sample-size targets.
