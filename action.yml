@@ -1,0 +1,31 @@
+name: LawPin
+description: Flag the source lines to review when the Japanese law text they rely on changes.
+
+inputs:
+  path:
+    description: Directory with lawpin.yaml, inside the workspace.
+    required: false
+    default: '.'
+  fail-on-upcoming:
+    description: Exit with 1 when a published future revision changes a text (true or false).
+    required: false
+    default: 'false'
+  create-issue:
+    description: >-
+      Create one issue per change (true or false). Needs github-token, the permission issues: write,
+      and one of the events workflow_dispatch, push or schedule; any other event is an error.
+    required: false
+    default: 'false'
+  github-token:
+    description: Token used only to list and create issues. There is no fallback when it is missing.
+    required: false
+
+outputs:
+  exit-code:
+    description: 0 clean, 1 review needed, 2 usage or configuration error, 3 e-Gov or GitHub API error.
+  issues-created:
+    description: Number of issues created during this execution.
+
+runs:
+  using: node24
+  main: dist/action.cjs

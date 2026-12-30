@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="See how LawPin ties source code to a specific article of Japanese law."
+    />
+    <link rel="icon" href="data:," />
+    <title>LawPin — law change inspector</title>
+  </head>
+  <body>
+    <a class="skip" href="#workspace" data-label="skip">Skip to comparison</a>
+    <header class="top">
+      <div class="wrap masthead">
+        <p class="wordmark">LawPin <span>v0.1</span></p>
+        <nav class="tools" aria-label="Display controls">
+          <button type="button" id="language" lang="ja">日本語</button>
+          <button type="button" id="theme" aria-pressed="false" data-label="dark">Dark mode</button>
+          <a href="https://github.com/batuhanfkose/lawpin">GitHub ↗</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap" id="workspace">
+      <div class="intro">
+        <p class="eyebrow" data-label="eyebrow">JAPAN · SOURCE CODE REVIEW</p>
+        <h1 data-label="headline">When a law changes, know which line to review.</h1>
+        <p class="dek" data-label="subtitle">
+          Pin a Japanese law article to source code. Review the text diff only when that article
+          changes.
+        </p>
+        <p class="install">
+          <span data-label="install">Try it locally</span>
+          <code>npm ci &amp;&amp; npm run build</code>
+        </p>
+      </div>
+      <section class="panel" aria-labelledby="compare-title">
+        <header class="panel-head">
+          <div>
+            <p class="eyebrow" data-label="section">01 / COMPARE</p>
+            <h2 id="compare-title" data-label="compare">Inspect a recorded change</h2>
+          </div>
+          <span class="tag" data-label="recorded">Recorded data · not live</span>
+        </header>
+        <div class="controls">
+          <label for="example" data-label="choose">Example</label>
+          <select id="example"></select>
+        </div>
+        <ol class="timeline" id="timeline" aria-label="Available revisions"></ol>
+        <div id="status" class="result" role="status" aria-live="polite"></div>
+        <div class="columns">
+          <section aria-labelledby="code-head">
+            <h3 id="code-head" data-label="code">Pinned source</h3>
+            <pre id="code"></pre>
+          </section>
+          <section aria-labelledby="article-head">
+            <h3 id="article-head" data-label="article">Article text and diff</h3>
+            <p id="data-date" class="muted"></p>
+            <a id="source-link" data-label="source">View e-Gov response ↗</a>
+            <div id="diff" class="diff" lang="ja"></div>
+            <details>
+              <summary data-label="text">Read article text</summary>
+              <div id="text" lang="ja"></div>
+            </details>
+          </section>
+        </div>
+      </section>
+      <footer>
+        <p data-label="disclaimer">
+          LawPin flags text differences for human review. It does not interpret law, give legal
+          advice, or establish compliance.
+        </p>
+        <p>
+          <a href="https://laws.e-gov.go.jp/" lang="ja">出典：e-Gov法令検索（デジタル庁）</a> ·
+          <span data-label="processed">Recorded article text processed by LawPin.</span>
+        </p>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

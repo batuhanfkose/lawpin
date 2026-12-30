@@ -1,0 +1,15 @@
+# Local feasibility work and downloaded material
+.probe/
+
+# Dependencies and generated output (Action bundle will be tracked separately)
+node_modules/
+coverage/
+/dist/cli.cjs
+site/dist/
+site/src/recorded.json
+__pycache__/
+
+.env
+.env.*
+*.log
+lawpin-notlar-tr.md

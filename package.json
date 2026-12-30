@@ -1,0 +1,40 @@
+{
+  "name": "lawpin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pin source code to the Japanese law article it relies on, and flag the lines to review when that text changes.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "lawpin": "dist/cli.cjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "lawpin": "node src/cli.ts",
+    "typecheck": "node site/generate.ts && tsc --noEmit && tsc -p site/tsconfig.json --noEmit",
+    "test:scan": "node --test tests/phase1-scan.test.mjs",
+    "test:unit": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test": "npm run test:scan && npm run test:unit",
+    "build": "esbuild src/cli.ts src/action.ts --bundle --platform=node --format=cjs --target=node24 --out-extension:.js=.cjs --outdir=dist",
+    "build:site": "node site/generate.ts && vite build site --base=./"
+  },
+  "dependencies": {
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.79.0",
+    "vite": "^8.4.6",
+    "@types/node": "^24.0.0",
+    "@vitest/coverage-v8": "^4.1.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
+  }
+}

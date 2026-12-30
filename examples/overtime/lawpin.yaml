@@ -1,0 +1,5 @@
+version: 1
+include:
+  - 'src/**/*.ts'
+laws:
+  labor-standards: '322AC0000000049'

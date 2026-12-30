@@ -1,0 +1,11 @@
+# Demo and Action QA
+
+## Browser QA — 2026-12-30
+
+- Chromium, 1280 × 900: the `UNCHANGED` case loaded; switching to the recorded historical change produced `CHANGED` with 16 changed lines. Keyboard Tab reached a visible focus target, and selecting the reviewed point returned to `UNCHANGED`.
+- Chromium, 360 × 920: switching to the recorded future case produced `UPCOMING` with 7 changed lines. Japanese language and dark theme switched correctly, zero horizontal overflow (360 px viewport and document widths), no uncaught application errors, and no external network requests. Desktop and mobile screenshots were captured locally.
+- **Pending:** visually check Japanese glyphs on a device with a Japanese system font installed. The Linux browser used here renders missing-glyph boxes in Japanese. The site uses system fonts only; no font download or FontTools dependency is shipped. DOM localization, controls and responsive layout passed separately. This pending visual check is not a release blocker.
+
+## Action QA
+
+The offline regression suite covers two issue-writing runs with the same finding, GitHub pagination and a closed copy. It requires the first call to create once and the second to make no POST request. It also checks summary content, unsafe-event and outside-workspace refusal, and fail-closed behavior on API failures. On December 30, the bundled Action also ran locally against real e-Gov data with a freshly pinned lock: exit `0`, `issues-created=0` (read-only by default), and an `UNCHANGED` step summary. `actionlint` 1.7.12 passed. The separately triggered GitHub workflows `Live e-Gov smoke` and `Issue dedup smoke` are the hosted verification; the local results do not substitute for either. Tested palette pairs reached a minimum contrast ratio of 6.06:1; this is not a full accessibility audit.

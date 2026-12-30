@@ -1,0 +1,55 @@
+name: Issue dedup smoke
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: lawpin-issues-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: node scripts/prepare-issue-smoke.mjs
+      - id: first
+        uses: ./
+        continue-on-error: true
+        with:
+          path: .probe/issue-smoke
+          create-issue: 'true'
+          github-token: ${{ github.token }}
+      - id: second
+        uses: ./
+        continue-on-error: true
+        with:
+          path: .probe/issue-smoke
+          create-issue: 'true'
+          github-token: ${{ github.token }}
+      - name: Label, close, and verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIRST_CODE: ${{ steps.first.outputs.exit-code }}
+          SECOND_CODE: ${{ steps.second.outputs.exit-code }}
+          FIRST_COUNT: ${{ steps.first.outputs.issues-created }}
+          SECOND_COUNT: ${{ steps.second.outputs.issues-created }}
+        run: |
+          set -euo pipefail
+          title="LawPin: CHANGED test-run-${GITHUB_RUN_ID}#Article_37"
+          issue=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" --jq ".[] | select(.user.login == \"github-actions[bot]\" and .title == \"$title\") | .number")
+          [[ "$issue" =~ ^[0-9]+$ ]]
+          gh label create test --repo "$GITHUB_REPOSITORY" --color 808080 --description 'Automated test evidence' --force
+          gh issue edit "$issue" --repo "$GITHUB_REPOSITORY" --add-label test
+          gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --comment 'Closed after the LawPin dedup smoke run. The old baseline was synthetic.'
+          [[ "$FIRST_CODE" == 1 && "$SECOND_CODE" == 1 && "$FIRST_COUNT" == 1 && "$SECOND_COUNT" == 0 ]]
+          gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json state,url,labels
