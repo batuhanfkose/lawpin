@@ -29,6 +29,19 @@ jobs:
           path: .probe/issue-smoke
           create-issue: 'true'
           github-token: ${{ github.token }}
+      - name: Wait for GitHub to list the first issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="LawPin: CHANGED test-run-${GITHUB_RUN_ID}#Article_37"
+          for attempt in {1..12}; do
+            issue=$(gh api --paginate -H 'Cache-Control: no-cache' "repos/$GITHUB_REPOSITORY/issues?state=all&sort=created&direction=asc&per_page=100" --jq ".[] | select(.user.login == \"github-actions[bot]\" and .title == \"$title\") | .number")
+            if [[ "$issue" =~ ^[0-9]+$ ]]; then exit 0; fi
+            sleep 5
+          done
+          echo 'Expected exactly one visible test issue before retrying.' >&2
+          exit 1
       - id: second
         uses: ./
         continue-on-error: true

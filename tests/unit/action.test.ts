@@ -233,12 +233,14 @@ describe('GitHub gateway', () => {
   it('ignores markers from outsiders and pull requests', async () => {
     const page = [
       issue('bot'),
+      issue('actions', { user: { id: 41898282, login: 'github-actions[bot]' } }),
+      issue('lookalike', { user: { id: 123, login: 'github-actions[bot]' } }),
       issue('member', { user: { type: 'User' }, author_association: 'MEMBER' }),
       issue('outsider', { user: { type: 'User' } }),
       issue('ghost', { user: null }),
       issue('pull request', { pull_request: {} }),
     ];
-    expect(await gateway(() => json(page)).bodies()).toEqual(['bot', 'member']);
+    expect(await gateway(() => json(page)).bodies()).toEqual(['bot', 'actions', 'member']);
   });
 
   it.each([

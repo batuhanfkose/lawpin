@@ -8529,6 +8529,7 @@ function createGitHubGateway({ fetch, repository, token }) {
           Accept: "application/vnd.github+json",
           Authorization: `Bearer ${token}`,
           "X-GitHub-Api-Version": "2022-11-28",
+          ...payload === void 0 ? { "Cache-Control": "no-cache" } : {},
           ...payload === void 0 ? {} : { "Content-Type": "application/json" }
         },
         ...payload === void 0 ? {} : { body: JSON.stringify(payload) },
@@ -8594,7 +8595,7 @@ function trustedBodies(page) {
       throw new SourceError("GitHub API returned an unexpected issue");
     }
     if (issue.body === null || issue.pull_request) continue;
-    const isBot = isRecord(issue.user) && issue.user.type === "Bot";
+    const isBot = isRecord(issue.user) && (issue.user.type === "Bot" || issue.user.id === 41898282 && issue.user.login === "github-actions[bot]");
     if (isBot || TRUSTED_AUTHORS.includes(issue.author_association)) bodies.push(issue.body);
   }
   return bodies;
