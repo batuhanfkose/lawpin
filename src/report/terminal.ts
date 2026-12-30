@@ -44,7 +44,8 @@ export function findingLines(finding: ResultFinding): string[] {
   }
   if (finding.source_url !== null) lines.push(`source: ${finding.source_url}`);
   for (const change of diff ?? [])
-    lines.push(`${change.kind === 'removed' ? '-' : '+'} ${change.text}`);
+    if (change.kind === 'moved') lines.push(`~ ${change.from} → ${change.text}`);
+    else lines.push(`${change.kind === 'removed' ? '-' : '+'} ${change.text}`);
   return lines;
 }
 

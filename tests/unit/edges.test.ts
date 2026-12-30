@@ -72,7 +72,7 @@ describe('evaluation of upcoming revisions', () => {
     ['removal', text('a'), { kind: 'missing' }, ['UNCHANGED', 'UPCOMING']],
     ['repeal', text('a'), { kind: 'repealed' }, ['UNCHANGED', 'UPCOMING']],
     ['nothing new when already missing', { kind: 'missing' }, { kind: 'missing' }, ['MISSING']],
-    ['a return with the reviewed text', { kind: 'missing' }, text('a'), ['MISSING']],
+    ['a return with the reviewed text', { kind: 'missing' }, text('a'), ['MISSING', 'UPCOMING']],
     ['unknown data', text('a'), { kind: 'unknown', reason: 'x' }, ['UNKNOWN']],
     [
       'a change next to unknown data',

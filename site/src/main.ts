@@ -97,7 +97,7 @@ function render() {
   el('language').textContent = language === 'en' ? '日本語' : 'English';
   el('theme').textContent = txt(dark ? 'light' : 'dark');
   el('theme').setAttribute('aria-pressed', String(dark));
-  const id = example.value || 'unchanged';
+  const id = example.value || 'changed';
   example.replaceChildren(
     ...entries.map((item) => new Option(txt(names[item.id as keyof typeof names]), item.id)),
   );
@@ -150,7 +150,10 @@ function paintComparison() {
     ...lines.map((line) => {
       const span = document.createElement('p');
       span.dataset.kind = line.kind;
-      span.textContent = `${line.kind === 'added' ? '+' : '−'} ${displayLine(line.text)}`;
+      span.textContent =
+        line.kind === 'moved'
+          ? `↪ ${language === 'ja' ? '移動' : 'Moved'}: ${line.from} → ${line.text}`
+          : `${line.kind === 'added' ? '+' : '−'} ${displayLine(line.text)}`;
       return span;
     }),
   );
