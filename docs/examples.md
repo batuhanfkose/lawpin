@@ -80,12 +80,12 @@ the job.
 
 ## Exit codes
 
-| Code | Meaning |
-| --- | --- |
-| `0` | No review is currently required. A verified upcoming change is a warning by default. |
-| `1` | Review is required: for example, changed, unpinned, missing or repealed text; also returned for an upcoming change with `--fail-on-upcoming` / `fail-on-upcoming: 'true'`. `pin` also returns `1` when it cannot pin a missing or repealed provision; it leaves the lock unchanged. |
-| `2` | Usage or project configuration error, such as invalid arguments or a missing/invalid `lawpin.yaml` or lockfile. |
-| `3` | Data source error or `UNKNOWN`: LawPin could not verify the text. This is not a clean result. |
+| Code | Meaning                                                                                                                                                                                                                                                                             |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | No review is currently required. A verified upcoming change is a warning by default.                                                                                                                                                                                                |
+| `1`  | Review is required: for example, changed, unpinned, missing or repealed text; also returned for an upcoming change with `--fail-on-upcoming` / `fail-on-upcoming: 'true'`. `pin` also returns `1` when it cannot pin a missing or repealed provision; it leaves the lock unchanged. |
+| `2`  | Usage or project configuration error, such as invalid arguments or a missing/invalid `lawpin.yaml` or lockfile.                                                                                                                                                                     |
+| `3`  | Data source error or `UNKNOWN`: LawPin could not verify the text. This is not a clean result.                                                                                                                                                                                       |
 
 `scan` returns `0` when it completes (including when there are no annotations)
 and `2` for a usage or configuration error. `pin` and `check` can also return
