@@ -2,7 +2,7 @@
 
 Pin a Japanese statute article to source code. When the article text changes, LawPin shows the diff and the exact code lines a human should review. A new law revision alone is not an alert.
 
-[日本語](README.ja.md) · [Interactive demo](https://batuhanfkose.github.io/lawpin/) · [Benchmark](benchmark/README.md) · [Architecture](docs/architecture.md)
+[日本語](README.ja.md) · [Interactive demo](https://batuhanfkose.github.io/lawpin/) · [Benchmark](benchmark/README.md) · [Architecture](docs/architecture.md) · [Usage examples](docs/examples.md)
 
 **Not legal advice.** LawPin does not interpret statutes or decide whether software complies with the law.
 
